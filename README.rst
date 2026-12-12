@@ -1,101 +1,63 @@
 Reppy CLI
 =========
 
-A small read-only Node.js 22+ client for https://api.reppyai.com.
-The CLI uses the standard library and has no runtime dependencies.
-It returns the API JSON without training calculations or local app access.
-This repository licenses only the new client code under MIT.
+A command-line client for Reppy's assistant connector, the MCP server at
+https://api.reppyai.com/mcp. It connects the way Claude or ChatGPT do when you
+add Reppy as a custom connector: it discovers the server's OAuth metadata,
+registers itself, and signs you in with your Reppy account in the browser
+(OAuth 2.1 with PKCE and a loopback redirect). Node.js 22+, standard library
+only, no runtime dependencies. MIT licensed.
 
-Install and run
----------------
+Install
+-------
 
 From a local checkout::
 
-    npm ci --ignore-scripts
     npm test
-    npm install --global . --ignore-scripts
+    npm install --global .
 
-Obtain a Reppy API key from your account administrator. Save it outside the
-checkout in a private regular file owned by your user. On POSIX, set file mode
-600. The file must contain exactly 64 hexadecimal characters, optionally
-followed by a newline. Symlink key files are rejected. File reads are bounded.
-Never put the key in a command argument, URL, environment variable value,
-assistant configuration, shell history, or repository.
+The same commands run without a global install as ``node src/cli.js <command>``.
 
-Only the file path goes in the environment::
+Commands
+--------
 
-    export REPPY_API_KEY_FILE="$HOME/.config/reppy/api-key"
-    reppy ping
-    reppy me
-    reppy routines --limit 25 --offset 0
-    reppy routines ROUTINE_ID
-    reppy workouts --limit 10 --offset 0
-    reppy workouts WORKOUT_ID
+::
 
-The same commands run without a global install as ``node src/cli.js ping``.
-On Windows, this client verifies a regular non-symlink file but cannot verify
-POSIX ownership or mode bits. Restrict its ACL to your account before use.
+    reppy login                       sign in with your Reppy account in the browser
+    reppy tools                       list the tools the connector offers
+    reppy call <tool> [json-args]     call one tool, e.g. reppy call list_workouts '{"limit":5}'
+    reppy logout                      revoke this connection and drop the saved tokens
 
-Commands and output
--------------------
+Options: ``--json`` prints raw JSON-RPC responses; ``--api <base>`` points at
+another Reppy API (default https://api.reppyai.com). A tool error exits with
+status 2.
 
-``ping`` and ``me`` map to GET /v1/ping and GET /v1/me.
-``routines`` and ``workouts`` select a list or an owned detail by ID.
-Lists accept only ``--limit`` (1..100, default 25) and ``--offset``
-(0..100000, default 0). Repeated or unknown options are rejected.
-Pagination uses canonical decimal integers. IDs are 1..128 characters from
-letters, digits, underscore, and hyphen; encoded paths are rejected.
-Detail commands accept no list options. List JSON is::
+What it can do
+--------------
 
-    {"unit":"kg","items":[],"offset":0,"limit":25,"total":0}
+Reading is free on every Reppy account: profile, workouts, exercise history,
+routines, the week plan, the exercise catalogue, bodyweight and measurements,
+and a progress summary. Changes (routines, the week plan, goals, bodyweight and
+measurement entries, set corrections) need Reppy Pro. Every change is checked
+against the same rules the Reppy Coach uses, shows up in the app, and can be
+undone there. Nothing can be deleted through the connector.
 
-``unit`` may be ``kg``, ``lb``, or null. Older list records can have a null ID;
-those records cannot be fetched by ID. Results retain the API's ordering.
-The client does not filter, enrich, or calculate metrics.
+Tokens and privacy
+------------------
 
-All command output is one JSON object on stdout, including errors.
-Exit status is 0 for success, 2 for invalid arguments, and 1 for other failures.
-An HTTP 429 error reports ``status`` and numeric ``retryAfter`` seconds when
-available; no request is automatically retried. Error responses are never
-printed. Requests have a 15-second timeout, a 4 MiB response limit, and reject
-redirects. The origin is fixed; there is no custom endpoint option.
+Tokens are saved in ``~/.config/reppy-cli/<host>.json`` with mode 0600 and
+refreshed automatically. ``reppy logout`` revokes the refresh token and, when
+it can, the connection in Reppy; you can also disconnect any assistant in
+Reppy's Settings.
 
-Permissions and privacy
------------------------
-
-Training reads require explicit ``routines:read`` and/or ``workouts:read``
-permissions bound to a live Reppy account. Existing ping-only and account-ID
-keys do not gain training access. ``me`` returns the bound account ID.
-The API shares a 60-request-per-minute limit across operations for each key.
-Permission failures return HTTP 403; unavailable or unowned resources return
-HTTP 404. Ask the administrator to revoke or replace a key. Revocation and
-account disabling/deletion deny subsequent reads; there is no local cache.
-
-Training responses contain allowed structured fields and user-authored routine
-and exercise labels. Labels can contain personal information. Notes, Coach
-conversations, account profiles, bodyweight history, goals, media, and credentials are
-outside this API's scope. If you give JSON to a third-party assistant, its
-provider can receive and retain the returned training data under its own
-policies. Only connect assistants you trust with this data.
-
-There are no write commands, hosted OAuth, wearable integrations, or private
-app imports. The client requires an account key; it is not anonymous access.
-
-Shared client
+Test accounts
 -------------
 
-``reppy-cli/client`` exports ``createClient`` for the companion MCP server.
-``createClient().request('workouts', {limit: 25, offset: 0})`` uses the same
-key-file checks and HTTP restrictions as the CLI.
-
-Links
------
-
-Scalar API reference: https://api.reppyai.com/scalar
-
-OpenAPI schema: https://api.reppyai.com/openapi.json
-
-Public repository release targets:
-
-* https://github.com/Reppy-AI/reppy-cli
-* https://github.com/Reppy-AI/reppy-mcp
+For automated checks, ``reppy login --email e2e-<name>@reppyai.com
+--password-env <VAR>`` signs a test account in without a browser, using the
+password held in the environment variable ``<VAR>``. Test addresses receive no
+email, so there is no emailed-code path. With no password and a Clerk secret
+key in ``REPPY_CLERK_SECRET_KEY``, it falls back to a one-time sign-in ticket.
+A headless sign-in also keeps the app session, which enables
+``reppy app <METHOD> <path> [json-body]`` against the Reppy app API and lets
+``reppy logout`` revoke the connection in Reppy.
