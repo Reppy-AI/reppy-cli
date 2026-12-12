@@ -1,7 +1,7 @@
 {
   "name": "reppy-cli",
-  "version": "0.1.0",
-  "description": "Read-only Reppy API command-line client",
+  "version": "0.2.0",
+  "description": "Command-line client for Reppy's assistant connector (MCP over OAuth)",
   "type": "module",
   "license": "MIT",
   "engines": {
@@ -9,9 +9,6 @@
   },
   "bin": {
     "reppy": "src/cli.js"
-  },
-  "exports": {
-    "./client": "./src/client.js"
   },
   "files": [
     "src",
